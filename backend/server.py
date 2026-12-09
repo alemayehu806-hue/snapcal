@@ -4,13 +4,10 @@ import binascii
 import hmac
 import json
 import os
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-import spotify
 
 API_KEY = os.environ.get("GEMINI_API_KEY", "")
 # Free-tier model as of Dec 2026; override if Google retires it.
@@ -86,20 +83,6 @@ SCHEMA = {
 
 PORT = int(os.environ.get("PORT", 8000))
 APP_TOKEN = os.environ.get("APP_TOKEN", "").strip()  # shared password the app sends as X-App-Token; required when set
-REDIRECT_URI = f"http://127.0.0.1:{PORT}/spotify/callback"  # must match the Spotify dashboard exactly
-
-HYPE_SCHEMA = {
-    "type": "object",
-    "properties": {"hype": {"type": "array", "items": {"type": "integer"}}},
-    "required": ["hype"],
-}
-HYPE_PROMPT = (
-    "Below is a numbered list of songs from one person's Spotify. Pick the high-energy hype songs "
-    "that would pump someone up to work out or lock in (aggressive rap, intense rock, EDM drops, "
-    "anthems). Skip slow, sad, chill or romantic songs. Return at most 20 indices, best first.\n\n"
-)
-HYPE_TTL = 6 * 3600
-_hype_cache = {"at": 0.0, "tracks": []}
 
 PROMPT = (
     "Identify the food in this photo and estimate the nutrition for the whole visible portion. "
@@ -212,28 +195,6 @@ def validate_text(body: dict) -> str:
     return text.strip()
 
 
-def pick_hype(tracks: list[dict], indices) -> list[dict]:
-    """Keep only valid, unique indices from the AI (it can hallucinate), max 20."""
-    out, seen = [], set()
-    for i in indices if isinstance(indices, list) else []:
-        if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(tracks) and i not in seen:
-            seen.add(i)
-            out.append(tracks[i])
-    return out[:20]
-
-
-def hype_tracks() -> list[dict]:
-    if time.time() - _hype_cache["at"] < HYPE_TTL and _hype_cache["tracks"]:
-        return _hype_cache["tracks"]
-    tracks = spotify.my_tracks()
-    if not tracks:
-        return []
-    listing = "\n".join(f"{i}. {t['title']} - {t['artist']}" for i, t in enumerate(tracks))
-    picked = pick_hype(tracks, gemini_json([{"type": "text", "text": HYPE_PROMPT + listing}], HYPE_SCHEMA)["hype"])
-    _hype_cache.update(at=time.time(), tracks=picked)
-    return picked
-
-
 def validate(body: dict) -> tuple[str, str]:
     """Trust boundary: reject anything that isn't a reasonably sized base64 image."""
     image, media_type = body.get("image"), body.get("media_type", "image/jpeg")
@@ -259,48 +220,12 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def _html(self, status: int, text: str):
-        data = f"<html><body style='font-family:sans-serif;padding:40px'><h2>{text}</h2></body></html>".encode()
-        self.send_response(status)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
     def _authorized(self) -> bool:
         return not APP_TOKEN or hmac.compare_digest(self.headers.get("X-App-Token", ""), APP_TOKEN)
 
     def do_GET(self):
-        url = urllib.parse.urlparse(self.path)
-        if url.path == "/":
+        if urllib.parse.urlparse(self.path).path == "/":
             return self._send(200, {"ok": True})  # health check; also wakes a sleeping free server
-        if url.path.startswith("/spotify/") and self.client_address[0] not in ("127.0.0.1", "::1"):
-            # Sign-in only from this Mac, so nobody else on the Wi-Fi can link their account.
-            return self._send(403, {"error": "Open this on the Mac running the server."})
-        try:
-            if url.path == "/spotify/login":
-                location = spotify.login_url(REDIRECT_URI)  # build first: it can raise before any bytes are sent
-                self.send_response(302)
-                self.send_header("Location", location)
-                return self.end_headers()
-            if url.path == "/spotify/callback":
-                q = urllib.parse.parse_qs(url.query)
-                if "error" in q:
-                    return self._html(400, f"Spotify sign-in cancelled ({q['error'][0]}).")
-                spotify.finish_login(q.get("state", [""])[0], q.get("code", [""])[0])
-                _hype_cache.update(at=0.0, tracks=[])
-                return self._html(200, "✅ Spotify connected. Go back to SnapCal and pull to refresh.")
-            if url.path == "/hype":
-                if not self._authorized():
-                    return self._send(401, {"error": "wrong app token"})
-                if not spotify.connected():
-                    return self._send(404, {"error": "spotify not connected"})
-                return self._send(200, {"tracks": hype_tracks()})
-        except spotify.SpotifyError as e:
-            print("Spotify error:", e)
-            return self._send(502, {"error": str(e)})
-        except AIError as e:
-            return self._send(*ai_error_response(e))
         self._send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -308,10 +233,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": "not found"})
         if not self._authorized():
             return self._send(401, {"error": "wrong app token"})
-        length = int(self.headers.get("Content-Length", 0))
-        if length > MAX_BYTES + 1024:
-            return self._send(413, {"error": "request too large"})
         try:
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 <= length <= MAX_BYTES + 1024:
+                return self._send(413, {"error": "request too large"})
             body = json.loads(self.rfile.read(length) or b"{}")
             if not isinstance(body, dict):
                 raise ValueError("send a JSON object")
@@ -336,10 +261,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if not API_KEY:
         raise SystemExit("Set GEMINI_API_KEY (free key: https://aistudio.google.com)")
-    if not spotify.CLIENT_ID:
-        print("Spotify off: set SPOTIFY_CLIENT_ID to use your own hype songs.")
-    else:
-        print(f"Connect Spotify on this Mac: http://127.0.0.1:{PORT}/spotify/login")
     port = PORT
     # 0.0.0.0 so your iPhone on the same Wi-Fi can reach it.
     if not APP_TOKEN:

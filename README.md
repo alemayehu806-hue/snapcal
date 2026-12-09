@@ -54,4 +54,3 @@ cd app && node goals.test.mjs && node meal.test.mjs && node backup.test.mjs
 - Calorie estimates from photos are rough; weigh food when it matters. Not medical advice.
 - On Gemini's free tier, Google may use requests to improve its products.
 - The free Render server sleeps after about 15 minutes idle, so the first request after a break takes up to a minute. The app pings it when opened to wake it early.
-- Optional Spotify hype songs only work with the server running locally (see `backend/spotify.py`).
