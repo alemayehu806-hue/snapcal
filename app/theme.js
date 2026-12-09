@@ -1,27 +1,28 @@
-// LOCK IN theme: deep midnight-indigo canvas, hot-pink accent, bright macro colors,
-// poster-style Anton headings, Nunito body. Layout patterns (cards, ring, macro trio) follow OpenNutriTracker.
+// Dashboard theme: navy canvas, electric-blue accent, stat cards with a colored icon tile and a thin
+// matching border (blue / green / orange / pink). Clean Nunito type throughout.
 // Supersedes the palette/fonts in design-system/snapcal/MASTER.md.
 export const C = {
-  canvas: '#120F24',
-  surface: '#1C1838',
-  surfaceMuted: '#2A2550',
-  border: '#352E66',
-  accent: '#FF3D8B', // the loudest color
-  onAccent: '#120F24',
-  accentSoft: '#3D1230',
+  canvas: '#0E1220',
+  surface: '#161B2E',
+  surfaceMuted: '#222A44',
+  border: '#28304C',
+  accent: '#3B6CF6', // electric blue: buttons, ring, selected states
+  onAccent: '#FFFFFF',
+  accentSoft: '#18244A',
   text: '#FFFFFF',
-  muted: '#B4AED6',
-  danger: '#FF6B4A',
-  protein: '#22D3EE',
-  carbs: '#FACC15',
-  fat: '#A78BFA',
-  proteinSoft: '#0C2F3A',
-  carbsSoft: '#33290A',
+  muted: '#9AA3C0',
+  danger: '#F43F5E',
+  good: '#22C55E',
+  protein: '#22C55E',
+  carbs: '#F59E0B',
+  fat: '#EC4899',
+  proteinSoft: '#0F2A1C',
+  carbsSoft: '#2E220A',
   spotify: '#1DB954',
 };
 
 export const F = {
-  display: 'Anton_400Regular', // headings and big numbers, always uppercase-friendly
+  display: 'Nunito_900Black', // headings and big numbers
   medium: 'Nunito_500Medium',
   semibold: 'Nunito_600SemiBold',
   bold: 'Nunito_700Bold',
