@@ -7,7 +7,6 @@ import { Nunito_600SemiBold } from '@expo-google-fonts/nunito/600SemiBold';
 import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
 import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito/800ExtraBold';
 import { Nunito_900Black } from '@expo-google-fonts/nunito/900Black';
-import { Anton_400Regular } from '@expo-google-fonts/anton/400Regular';
 import * as Haptics from 'expo-haptics';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -31,9 +30,9 @@ import WeightChart from './WeightChart';
 import MealSheet from './MealSheet';
 import { backupKeys, makeBackup, mergeRows, parseBackup } from './backup';
 const MACROS = [
-  { key: 'protein_g', label: 'protein', color: C.protein },
-  { key: 'carbs_g', label: 'carbs', color: C.carbs },
-  { key: 'fat_g', label: 'fat', color: C.fat },
+  { key: 'protein_g', label: 'protein', color: C.protein, icon: 'barbell' },
+  { key: 'carbs_g', label: 'carbs', color: C.carbs, icon: 'pizza' },
+  { key: 'fat_g', label: 'fat', color: C.fat, icon: 'water' },
 ];
 
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -92,7 +91,7 @@ async function scheduleDailyLockIn(schedule) {
 }
 
 export default function App() {
-  const [fontsLoaded] = useFonts({ Anton_400Regular, Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black });
+  const [fontsLoaded] = useFonts({ Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black });
   if (!fontsLoaded) {
     return (
       <View style={[s.screen, s.center]}>
@@ -453,8 +452,10 @@ function Home() {
             <Ionicons name="lock-closed" size={ICON.md} color={C.onAccent} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={s.appTitle} accessibilityRole="header">LOCK IN</Text>
-            <Text style={s.appSub}>SnapCal · {greeting(new Date().getHours())}</Text>
+            <Text style={s.appSub}>
+              {greeting(new Date().getHours())} <Text style={s.appTitle} accessibilityRole="header">Lock in</Text>
+            </Text>
+            <Text style={s.appSub}>{today.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} / {today.getFullYear()}</Text>
           </View>
           <Pressable
             style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
@@ -490,16 +491,6 @@ function Home() {
         ) : tab === 'today' ? (
           <>
             <View style={s.chipRow}>
-              <Pressable
-                style={({ pressed }) => [s.chip, pressed && s.pressed]}
-                onPress={logWeight}
-                accessibilityRole="button"
-                accessibilityLabel={`Weight ${currentLb} pounds. Log weight`}
-              >
-                <Ionicons name="scale" size={ICON.sm} color={C.accent} />
-                <Text style={s.chipText}>{currentLb} lb</Text>
-                <Ionicons name="pencil" size={14} color={C.muted} />
-              </Pressable>
               <View style={s.chip} accessibilityLabel={`${streak} day streak`}>
                 <Ionicons name="flash" size={ICON.sm} color={C.carbs} />
                 <Text style={s.chipText}>{streak}-day streak</Text>
@@ -595,18 +586,29 @@ function Home() {
               </Ring>
             </View>
 
-            <View style={s.macroRow}>
-              {MACROS.map((m) => (
-                <View key={m.key} style={[CARD, s.macroCard]} accessibilityLabel={`${m.label} ${total(m.key)} of ${goals[m.key]} grams`}>
-                  <View style={s.inline}>
-                    <View style={[s.dot, { backgroundColor: m.color }]} />
-                    <Text style={s.macroLabel}>{m.label}</Text>
+            <View style={s.statGrid}>
+              {[
+                ...MACROS.map((m) => ({ ...m, value: `${total(m.key)} g`, sub: `of ${goals[m.key]} g`, progress: total(m.key) / goals[m.key] })),
+                { key: 'weight', label: 'weight', color: C.accent, icon: 'scale', value: `${currentLb} lb`, sub: `${lostLb >= 0 ? '▼' : '▲'} ${Math.abs(lostLb).toFixed(1)} lb · tap to log`, progress: goalProgress, onPress: logWeight },
+              ].map((m) => (
+                <Pressable
+                  key={m.key}
+                  onPress={m.onPress}
+                  disabled={!m.onPress}
+                  style={({ pressed }) => [CARD, s.statCard, { borderColor: `${m.color}80` }, pressed && s.pressed]}
+                  accessibilityRole={m.onPress ? 'button' : undefined}
+                  accessibilityLabel={`${m.label} ${m.value}, ${m.sub}`}
+                >
+                  <View style={[s.statTile, { backgroundColor: m.color }]}>
+                    <Ionicons name={m.icon} size={ICON.md} color="#FFFFFF" />
                   </View>
+                  <Text style={s.statLabel}>{m.label}</Text>
+                  <Text style={s.statBig}>{m.value}</Text>
                   <View style={s.track}>
-                    <View style={[s.fill, { width: `${clamp01(total(m.key) / goals[m.key]) * 100}%`, backgroundColor: m.color }]} />
+                    <View style={[s.fill, { width: `${clamp01(m.progress) * 100}%`, backgroundColor: m.color }]} />
                   </View>
-                  <Text style={s.macroValue}>{total(m.key)}/{goals[m.key]} g</Text>
-                </View>
+                  <Text style={[s.statSub, { color: m.key === 'weight' ? (lostLb >= 0 ? C.good : C.danger) : m.color }]}>{m.sub}</Text>
+                </Pressable>
               ))}
             </View>
 
@@ -1047,7 +1049,7 @@ const s = StyleSheet.create({
 
   appBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
   logo: { width: 40, height: 40, borderRadius: 12, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
-  appTitle: { fontSize: 30, fontFamily: F.display, color: C.text, letterSpacing: 1, lineHeight: 36 },
+  appTitle: { fontSize: 24, fontFamily: F.display, color: C.text },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
   connectHint: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: C.accentSoft },
   iconBtnSm: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
@@ -1075,7 +1077,7 @@ const s = StyleSheet.create({
   trackChip: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 12, borderRadius: 14, backgroundColor: C.surfaceMuted, maxWidth: 200 },
   trackTitle: { fontSize: 14, fontFamily: F.heavy, color: C.text },
   trackArtist: { fontSize: 12, fontFamily: F.semibold, color: C.muted },
-  appSub: { fontSize: 13, fontFamily: F.semibold, color: C.muted },
+  appSub: { fontSize: 14, fontFamily: F.semibold, color: C.muted },
 
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   chip: {
@@ -1102,11 +1104,13 @@ const s = StyleSheet.create({
   heroNum: { fontSize: 60, fontFamily: F.display, color: C.text, lineHeight: 70 },
   heroLabel: { fontSize: 15, fontFamily: F.semibold, color: C.muted },
 
-  macroRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  macroCard: { flex: 1, padding: 14, gap: 10, borderRadius: R.m },
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
+  statCard: { flexBasis: '45%', flexGrow: 1, padding: 16, gap: 6, borderRadius: R.m },
+  statTile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  statLabel: { fontSize: 14, fontFamily: F.semibold, color: C.muted, textTransform: 'capitalize' },
+  statBig: { fontSize: 24, fontFamily: F.display, color: C.text },
+  statSub: { fontSize: 13, fontFamily: F.bold },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  macroLabel: { fontSize: 15, fontFamily: F.bold, color: C.text },
-  macroValue: { fontSize: 14, fontFamily: F.bold, color: C.text },
   track: { height: 8, borderRadius: 4, backgroundColor: C.surfaceMuted, overflow: 'hidden' },
   trackL: { height: 10, borderRadius: 5, marginVertical: 14 },
   fill: { height: '100%', borderRadius: 4 },
@@ -1161,6 +1165,7 @@ const s = StyleSheet.create({
   fab: {
     width: 68, height: 68, borderRadius: 34, marginTop: -36, backgroundColor: C.accent,
     alignItems: 'center', justifyContent: 'center', borderWidth: 6, borderColor: C.canvas,
+    shadowColor: C.accent, shadowOpacity: 0.7, shadowRadius: 16, shadowOffset: { width: 0, height: 4 },
   },
 
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', alignItems: 'center', justifyContent: 'center', padding: 32 },
