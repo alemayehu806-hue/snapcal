@@ -30,11 +30,12 @@ export const STAY_FULL = [
   '😴 Sleep 7+ hours. Bad sleep makes you hungrier.',
 ];
 
-// days[0] is today: { logged, kcal }. Today not done yet doesn't break the streak.
+// days[0] is today: { logged, kcal, goal? }. Each day is judged by the goal it had; older days fall back to `goal`.
+// Today not done yet doesn't break the streak.
 export function streakFrom(days, goal) {
   let n = 0;
   for (let i = 0; i < days.length; i++) {
-    if (days[i].logged && days[i].kcal <= goal) n++;
+    if (days[i].logged && days[i].kcal <= (days[i].goal ?? goal)) n++;
     else if (i > 0) break;
   }
   return n;

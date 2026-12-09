@@ -7,6 +7,8 @@ assert.equal(streakFrom([ok, ok, ok, over], 2000), 3);
 assert.equal(streakFrom([none, ok, ok, none], 2000), 2); // today not logged yet keeps streak
 assert.equal(streakFrom([over, ok, none], 2000), 1);
 assert.equal(streakFrom([none, none, ok], 2000), 0);
+// a day eaten under its old 2000 goal still counts after the goal drops to 1700
+assert.equal(streakFrom([{ logged: true, kcal: 1600 }, { logged: true, kcal: 1900, goal: 2000 }, { logged: true, kcal: 1900 }], 1700), 2);
 assert.equal(weeksToGoal(198), 18);
 assert.equal(weeksToGoal(178), 0);
 assert.deepEqual(crossedMilestones(196, 194.5), [195]);
