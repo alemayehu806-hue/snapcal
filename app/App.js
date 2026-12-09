@@ -138,26 +138,24 @@ function Home() {
     // The free server sleeps after ~15 min idle; poke it on launch and every return so it's awake by the time you snap.
     const wake = () => fetch(`${API_URL}/`).catch(() => {});
     wake();
-    const sub = AppState.addEventListener('change', (st) => st === 'active' && wake());
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active') return;
+      wake();
+      // The app can sit paused overnight; new meals must land on the real today.
+      setDay((d) => (dayKey(d) === dayKey(new Date()) ? d : startOfDay(new Date())));
+    });
     return () => sub.remove();
   }, []);
 
-  const playTrack = async (t, volume = 1) => {
+  const playTrack = async (t) => {
     setLoadingTrack(t.title);
     try {
       const p = t.episodeUrl
         ? { title: t.title, artist: t.artist, previewUrl: t.episodeUrl, artwork: t.artwork }
         : await findPreview(t.title, t.artist);
       player.replace({ uri: p.previewUrl });
-      // Clips with a start point begin muted; the effect below jumps to the start, then unmutes.
-      player.volume = t.startSec ? 0 : volume;
       player.play();
-      setNowPlaying({
-        ...p,
-        query: `${t.title} ${t.artist}`,
-        startSec: t.startSec || 0,
-        endSec: t.endSec,
-      });
+      setNowPlaying({ ...p, query: `${t.title} ${t.artist}` });
     } catch (e) {
       Alert.alert('Couldn’t load that song', e.message);
     } finally {
@@ -165,21 +163,7 @@ function Home() {
     }
   };
 
-  // Keep speech clips inside [startSec, endSec]: self-correcting, so it works even when
-  // switching between two clips of the same audiobook (no reliable "loaded" edge in that case).
-  useEffect(() => {
-    const start = nowPlaying?.startSec;
-    if (!start || !status.playing) return;
-    if (status.currentTime < start - 1) {
-      player.seekTo(start);
-      return;
-    }
-    if (player.volume === 0) player.volume = 1;
-    if (nowPlaying.endSec && status.currentTime >= nowPlaying.endSec) player.pause();
-  }, [status.currentTime, status.playing]);
-
-  const clipStart = nowPlaying?.startSec || 0;
-  const clipEnd = nowPlaying?.endSec || status.duration || 30;
+  const clipEnd = status.duration || 30;
   const clipDone = status.didJustFinish || (!status.playing && status.currentTime >= clipEnd - 0.5);
 
   const stopMusic = () => {
@@ -270,7 +254,7 @@ function Home() {
       .then((rows) => {
         const days = rows.map(([, v]) => {
           const list = v ? JSON.parse(v) : [];
-          return { logged: list.length > 0, kcal: list.reduce((sum, m) => sum + (m.calories || 0), 0) };
+          return { logged: list.length > 0, kcal: list.reduce((sum, m) => sum + (m.calories || 0), 0), goal: list.find((m) => m.goal)?.goal };
         });
         setStreak(streakFrom(days, goals.calories));
       })
@@ -345,7 +329,7 @@ function Home() {
     }
     try {
       const [prev, next] = await writeDay(key, (list) =>
-        mode === 'edit' ? list.map((m) => (m.id === meal.id ? meal : m)) : [{ ...meal, id: Date.now().toString(), eatenAt: new Date().toISOString() }, ...list]
+        mode === 'edit' ? list.map((m) => (m.id === meal.id ? meal : m)) : [{ ...meal, id: Date.now().toString(), eatenAt: new Date().toISOString(), goal: goals.calories }, ...list]
       );
       const protein = (list) => list.reduce((sum, m) => sum + (m.protein_g || 0), 0);
       if (protein(prev) < goals.protein_g && protein(next) >= goals.protein_g) {
@@ -697,13 +681,11 @@ function Home() {
                 onLongPress={() => removeMeal(m)}
                 accessibilityHint="Tap to change servings or ingredients. Long press to delete."
               >
-                {m.uri ? (
-                  <Image source={{ uri: m.uri }} style={s.thumb} accessibilityIgnoresInvertColors />
-                ) : (
-                  <View style={[s.thumb, s.center]}>
-                    <Ionicons name="restaurant" size={ICON.lg} color={C.accent} />
-                  </View>
-                )}
+                {/* Picker photos live in a cache iOS can clear, so the icon sits underneath as a fallback. */}
+                <View style={[s.thumb, s.center]}>
+                  <Ionicons name="restaurant" size={ICON.lg} color={C.accent} />
+                  {m.uri && <Image source={{ uri: m.uri }} style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />}
+                </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={s.mealName} numberOfLines={1}>{m.name}</Text>
                   <Text style={s.small}>
@@ -861,14 +843,14 @@ function Home() {
               {clipDone ? 'Ended · full version on Spotify' : nowPlaying.artist}
             </Text>
             <View style={[s.track, { height: 4, marginTop: 6 }]}>
-              <View style={[s.fill, { width: `${clamp01((status.currentTime - clipStart) / (clipEnd - clipStart)) * 100}%`, backgroundColor: C.accent }]} />
+              <View style={[s.fill, { width: `${clamp01(status.currentTime / clipEnd) * 100}%`, backgroundColor: C.accent }]} />
             </View>
           </View>
           <Pressable
             style={({ pressed }) => [s.miniBtn, pressed && s.pressed]}
             onPress={() => {
               if (status.playing) return player.pause();
-              if (clipDone) return player.seekTo(clipStart).then(() => player.play());
+              if (clipDone) return player.seekTo(0).then(() => player.play());
               player.play();
             }}
             accessibilityRole="button"
@@ -1051,7 +1033,6 @@ const s = StyleSheet.create({
   logo: { width: 40, height: 40, borderRadius: 12, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   appTitle: { fontSize: 24, fontFamily: F.display, color: C.text },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
-  connectHint: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: C.accentSoft },
   iconBtnSm: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   mini: {
     position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10,
@@ -1119,7 +1100,7 @@ const s = StyleSheet.create({
   sectionText: { fontSize: 26, fontFamily: F.display, color: C.text, letterSpacing: 1, textTransform: 'uppercase' },
 
   mealRow: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, marginBottom: 10 },
-  thumb: { width: 60, height: 60, borderRadius: R.s, resizeMode: 'cover', backgroundColor: C.surfaceMuted },
+  thumb: { width: 60, height: 60, borderRadius: R.s, overflow: 'hidden', backgroundColor: C.surfaceMuted },
   mealName: { fontSize: 16, fontFamily: F.heavy, color: C.text },
   kcalPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.canvas, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6 },
   kcalPillText: { fontSize: 15, fontFamily: F.heavy, color: C.text },

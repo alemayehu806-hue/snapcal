@@ -1,6 +1,5 @@
 // Dashboard theme: navy canvas, electric-blue accent, stat cards with a colored icon tile and a thin
 // matching border (blue / green / orange / pink). Clean Nunito type throughout.
-// Supersedes the palette/fonts in design-system/snapcal/MASTER.md.
 export const C = {
   canvas: '#0E1220',
   surface: '#161B2E',
