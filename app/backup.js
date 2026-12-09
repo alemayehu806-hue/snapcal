@@ -26,3 +26,15 @@ export function parseBackup(text) {
   if (!rows.length) throw new Error('The backup is empty.');
   return rows;
 }
+
+// Lists merge with what's already on this phone instead of replacing it: weigh-ins by timestamp, saved meals by id.
+const MERGE = { weights: (x) => x.date, savedMeals: (x) => x.id };
+export const mergeRows = (rows, current) =>
+  rows.map(([k, v]) => {
+    const id = MERGE[k];
+    if (!id) return [k, v];
+    const items = [...JSON.parse(current[k] ?? '[]'), ...JSON.parse(v)].filter((x) => x && typeof x === 'object');
+    const list = [...new Map(items.map((x) => [id(x), x])).values()];
+    if (k === 'weights') list.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    return [k, JSON.stringify(list)];
+  });

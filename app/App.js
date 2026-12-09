@@ -29,7 +29,7 @@ import EatOut from './EatOut';
 import Scanner from './Scanner';
 import WeightChart from './WeightChart';
 import MealSheet from './MealSheet';
-import { backupKeys, makeBackup, parseBackup } from './backup';
+import { backupKeys, makeBackup, mergeRows, parseBackup } from './backup';
 const MACROS = [
   { key: 'protein_g', label: 'protein', color: C.protein },
   { key: 'carbs_g', label: 'carbs', color: C.carbs },
@@ -46,6 +46,8 @@ const loadDay = async (key) => {
     return [];
   }
 };
+// A saved plateau goal from an older, higher base never beats today's base.
+const capGoal = (v) => Math.min(Number(v) || GOALS.calories, GOALS.calories);
 const clamp01 = (x) => Math.min(Math.max(x || 0, 0), 1);
 
 const openSpotify = async ({ app, web }) => {
@@ -119,7 +121,7 @@ function Home() {
   const [scanning, setScanning] = useState(false);
   const [nowMin, setNowMin] = useState(minutesNow);
   const [calorieGoal, setCalorieGoal] = useState(null); // null until loaded; drops to PLATEAU_KCAL on a weight plateau
-  const goals = goalsFor(Math.min(calorieGoal ?? GOALS.calories, GOALS.calories)); // a saved plateau goal never beats a lower base
+  const goals = goalsFor(calorieGoal ?? GOALS.calories);
   useEffect(() => {
     const t = setInterval(() => setNowMin(minutesNow()), 30000);
     return () => clearInterval(t);
@@ -258,7 +260,7 @@ function Home() {
   useEffect(() => {
     AsyncStorage.getItem('weights').then((v) => v && setWeights(JSON.parse(v))).catch(() => {});
     AsyncStorage.getItem('savedMeals').then((v) => v && setSaved(JSON.parse(v))).catch(() => {});
-    AsyncStorage.getItem('calorieGoal').then((v) => setCalorieGoal(Number(v) || GOALS.calories)).catch(() => setCalorieGoal(GOALS.calories));
+    AsyncStorage.getItem('calorieGoal').then((v) => setCalorieGoal(capGoal(v))).catch(() => setCalorieGoal(GOALS.calories));
   }, []);
 
   // Weight stuck for 2 weeks? Lower the target once. Checked on each weigh-in.
@@ -430,14 +432,14 @@ function Home() {
     }
   };
   const pasteData = () =>
-    Alert.prompt('Paste your data', 'Long-press the box, tap Paste, then OK. Days in the backup replace the same days here.', async (text) => {
+    Alert.prompt('Paste your data', 'Long-press the box, tap Paste, then OK. Days in the backup replace the same days here; weigh-ins and saved meals are added.', async (text) => {
       try {
-        const rows = parseBackup(text);
+        const rows = mergeRows(parseBackup(text), Object.fromEntries(await AsyncStorage.multiGet(['weights', 'savedMeals'])));
         await AsyncStorage.multiSet(rows);
         const get = (k) => rows.find(([key]) => key === k)?.[1];
         if (get('weights')) setWeights(JSON.parse(get('weights')));
         if (get('savedMeals')) setSaved(JSON.parse(get('savedMeals')));
-        if (get('calorieGoal')) setCalorieGoal(Number(get('calorieGoal')));
+        if (get('calorieGoal')) setCalorieGoal(capGoal(get('calorieGoal')));
         setDay(startOfDay(new Date()));
         Alert.alert('Data imported', `${rows.filter(([k]) => k.startsWith('meals-')).length} days of meals moved over.`);
       } catch (e) {
