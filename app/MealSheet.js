@@ -92,13 +92,10 @@ export default function MealSheet({ draft, saved, onClose, onLog, onDeleteSaved 
           )}
 
           <View style={s.nameRow}>
-            {draft?.uri ? (
-              <Image source={{ uri: draft.uri }} style={s.photo} accessibilityIgnoresInvertColors />
-            ) : (
-              <View style={[s.photo, s.center]}>
-                <Ionicons name="restaurant" size={ICON.lg} color={C.accent} />
-              </View>
-            )}
+            <View style={[s.photo, s.center]}>
+              <Ionicons name="restaurant" size={ICON.lg} color={C.accent} />
+              {draft?.uri && <Image source={{ uri: draft.uri }} style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />}
+            </View>
             <TextInput
               value={name}
               onChangeText={setName}
@@ -167,7 +164,8 @@ export default function MealSheet({ draft, saved, onClose, onLog, onDeleteSaved 
               </Pressable>
               <Pressable
                 onPress={() => { tick(); setIngredients((list) => list.filter((_, j) => j !== idx)); }}
-                style={s.iconBtn}
+                disabled={adding} // a pending amount change replaces by position
+                style={[s.iconBtn, adding && { opacity: 0.4 }]}
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${i.name}`}
               >
@@ -261,7 +259,7 @@ const s = StyleSheet.create({
   savedText: { fontSize: 15, fontFamily: F.bold, color: C.text },
 
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
-  photo: { width: 64, height: 64, borderRadius: R.s, backgroundColor: C.surface },
+  photo: { width: 64, height: 64, borderRadius: R.s, overflow: 'hidden', backgroundColor: C.surface },
   nameInput: { flex: 1, minHeight: 48, fontSize: 20, fontFamily: F.heavy, color: C.text, borderBottomWidth: 1, borderBottomColor: C.border },
 
   totals: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, marginTop: 16 },
