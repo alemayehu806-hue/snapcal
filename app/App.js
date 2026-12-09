@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Alert, Animated, AppState, Image, Linking, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Alert, Animated, AppState, Image, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useFonts } from 'expo-font';
 // Per-weight imports so only these font files ship, not the whole family.
 import { Nunito_500Medium } from '@expo-google-fonts/nunito/500Medium';
@@ -23,7 +23,7 @@ import {
 } from './goals';
 import { C, CARD, F, ICON, R } from './theme';
 import { findPreview } from './music';
-import { API_HEADERS, API_URL, cleanIngredient, ingredientsFrom, postApi } from './meal';
+import { API_URL, cleanIngredient, ingredientsFrom, postApi } from './meal';
 import EatingWindow from './EatingWindow';
 import EatOut from './EatOut';
 import Scanner from './Scanner';
@@ -135,31 +135,11 @@ function Home() {
   const [nowPlaying, setNowPlaying] = useState(null); // { title, artist, artwork, query }
   const [loadingTrack, setLoadingTrack] = useState(null);
   const [soundOn, setSoundOn] = useState(true);
-  const [myHype, setMyHype] = useState([]); // hype songs Gemini picked from your Spotify
-  const [spotifyState, setSpotifyState] = useState('loading'); // loading | connected | off | error
-  const [refreshing, setRefreshing] = useState(false);
-
-  const loadMyHype = async () => {
-    try {
-      const r = await fetch(`${API_URL}/hype`, { headers: API_HEADERS });
-      const data = await r.json();
-      if (r.status === 404) return setSpotifyState('off');
-      if (!r.ok) throw new Error(data.error);
-      setMyHype(data.tracks || []);
-      setSpotifyState('connected');
-    } catch {
-      setSpotifyState('error');
-    }
-  };
-  const refresh = async () => {
-    setRefreshing(true);
-    await loadMyHype();
-    setRefreshing(false);
-  };
   useEffect(() => {
-    loadMyHype();
-    // The free server sleeps after ~15 min idle; poke it on every return to the app so it's awake by the time you snap.
-    const sub = AppState.addEventListener('change', (st) => st === 'active' && fetch(`${API_URL}/`).catch(() => {}));
+    // The free server sleeps after ~15 min idle; poke it on launch and every return so it's awake by the time you snap.
+    const wake = () => fetch(`${API_URL}/`).catch(() => {});
+    wake();
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && wake());
     return () => sub.remove();
   }, []);
 
@@ -176,7 +156,6 @@ function Home() {
       setNowPlaying({
         ...p,
         query: `${t.title} ${t.artist}`,
-        uri: t.uri,
         startSec: t.startSec || 0,
         endSec: t.endSec,
       });
@@ -466,7 +445,6 @@ function Home() {
       <StatusBar style="light" />
       <ScrollView
         contentContainerStyle={[s.content, nowPlaying && { paddingBottom: 230 }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={C.accent} />}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
@@ -656,14 +634,14 @@ function Home() {
               </View>
               {[
                 ['Lock-in speech · full episode', LOCK_IN_SPEECHES],
-                myHype.length ? ['Your hype · synced from Spotify', myHype] : ['Your hype', HYPE_TRACKS],
+                ['Your hype', HYPE_TRACKS],
               ].map(([heading, list]) => (
                 <View key={heading}>
                   <Text style={[s.small, { marginTop: 14, marginBottom: 8 }]}>{heading} · tap to play here</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {list.map((t) => (
                       <Pressable
-                        key={t.uri || t.title}
+                        key={t.title}
                         style={({ pressed }) => [s.trackChip, pressed && s.pressed]}
                         onPress={() => playTrack(t)}
                         disabled={!!loadingTrack}
@@ -899,11 +877,7 @@ function Home() {
           <Pressable
             style={({ pressed }) => [s.miniSpotify, pressed && s.pressed]}
             onPress={() =>
-              openSpotify(
-                nowPlaying.uri
-                  ? { app: nowPlaying.uri, web: `https://open.spotify.com/track/${nowPlaying.uri.split(':').pop()}` }
-                  : SPOTIFY.search(nowPlaying.query)
-              )
+              openSpotify(SPOTIFY.search(nowPlaying.query))
             }
             accessibilityRole="button"
             accessibilityLabel="Play full song on Spotify"
