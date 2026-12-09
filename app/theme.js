@@ -1,22 +1,22 @@
-// LOCK IN theme: near-black canvas, one neon-lime accent, poster-style Anton headings,
-// Nunito body. Layout patterns (cards, ring, macro trio) follow OpenNutriTracker.
+// LOCK IN theme: deep midnight-indigo canvas, hot-pink accent, bright macro colors,
+// poster-style Anton headings, Nunito body. Layout patterns (cards, ring, macro trio) follow OpenNutriTracker.
 // Supersedes the palette/fonts in design-system/snapcal/MASTER.md.
 export const C = {
-  canvas: '#0A0A0A',
-  surface: '#161616',
-  surfaceMuted: '#262626',
-  border: '#2A2A2A',
-  accent: '#C6FF00', // the only loud color
-  onAccent: '#0A0A0A',
-  accentSoft: '#1E2600',
+  canvas: '#120F24',
+  surface: '#1C1838',
+  surfaceMuted: '#2A2550',
+  border: '#352E66',
+  accent: '#FF3D8B', // the loudest color
+  onAccent: '#120F24',
+  accentSoft: '#3D1230',
   text: '#FFFFFF',
-  muted: '#A3A3A3',
-  danger: '#FF5A5A',
-  protein: '#2DD4BF',
-  carbs: '#FBBF24',
-  fat: '#FB7185',
-  proteinSoft: '#0F2E2A',
-  carbsSoft: '#2E2410',
+  muted: '#B4AED6',
+  danger: '#FF6B4A',
+  protein: '#22D3EE',
+  carbs: '#FACC15',
+  fat: '#A78BFA',
+  proteinSoft: '#0C2F3A',
+  carbsSoft: '#33290A',
   spotify: '#1DB954',
 };
 
