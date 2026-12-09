@@ -84,16 +84,27 @@ SCHEMA = {
 PORT = int(os.environ.get("PORT", 8000))
 APP_TOKEN = os.environ.get("APP_TOKEN", "").strip()  # shared password the app sends as X-App-Token; required when set
 
+# Shared accuracy rules: photo estimates were the weak spot (portion size and hidden oils).
+ACCURACY = (
+    "Be accurate like a dietitian. Use USDA FoodData Central values for the food as served (cooked weight unless it says raw). "
+    "For a known chain or packaged item, use its published nutrition. "
+    "Give each amount in everyday units plus grams, like '6 oz (170 g)'. "
+    "Count hidden calories as their own ingredients: cooking oil or butter, sauces, dressings, cheese, drinks. "
+    "Each ingredient's calories must match its macros: about 4 x protein + 4 x carbs + 9 x fat. "
+)
 PROMPT = (
     "Identify the food in this photo and estimate the nutrition for the whole visible portion. "
-    "Also list each visible ingredient with its estimated amount (like '6 oz' or '1 cup') and its own nutrition; "
-    "the ingredients should add up to the totals. "
-    "If it is not food, set is_food to false, all numbers to 0 and ingredients to []."
+    "Judge portion size from what's around it: a dinner plate is about 10-11 inches across, a fork about 7 inches, a soda can 12 oz. "
+    "List each ingredient with its estimated amount and its own nutrition; the totals must equal the sum of the ingredients. "
+    + ACCURACY
+    + "If it is not food, set is_food to false, all numbers to 0 and ingredients to []."
 )
 INGREDIENTS_PROMPT = (
     "Split this food description into its ingredients and estimate nutrition for each at the stated amount. "
     "If no amount is given, assume one typical serving and say so in amount. "
-    "Ignore anything that is not food or drink. Description:\n\n"
+    "Ignore anything that is not food or drink. "
+    + ACCURACY
+    + "Description:\n\n"
 )
 
 
