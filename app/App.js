@@ -23,7 +23,7 @@ import {
 } from './goals';
 import { C, CARD, F, ICON, R } from './theme';
 import { findPreview } from './music';
-import { API_HEADERS, API_URL, cleanIngredient, ingredientsFrom } from './meal';
+import { API_HEADERS, API_URL, cleanIngredient, ingredientsFrom, postApi } from './meal';
 import EatingWindow from './EatingWindow';
 import EatOut from './EatOut';
 import Scanner from './Scanner';
@@ -349,13 +349,7 @@ function Home() {
     setTab('today');
     setPendingUri(asset.uri);
     try {
-      const r = await fetch(`${API_URL}/analyze`, {
-        method: 'POST',
-        headers: API_HEADERS,
-        body: JSON.stringify({ image: asset.base64, media_type: 'image/jpeg' }), // picker returns JPEG base64
-      });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.error || `Server error ${r.status}`);
+      const data = await postApi('/analyze', { image: asset.base64, media_type: 'image/jpeg' }); // picker returns JPEG base64
       if (!data.is_food) return Alert.alert('No food found', 'Try a clearer photo of your meal.');
       setDraft({ mode: 'photo', key, uri: asset.uri, name: data.name, ingredients: ingredientsFrom(data), makes: 1, servings: 1 });
     } catch (e) {

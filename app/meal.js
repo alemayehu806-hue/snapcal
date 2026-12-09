@@ -31,14 +31,17 @@ export const cleanIngredient = (i) => ({
 export const stepServing = (x, d) => Math.min(10, Math.max(0.25, Math.round((x + d) * 4) / 4));
 export const stepMakes = (x, d) => Math.min(20, Math.max(1, x + d));
 
-export async function fetchIngredients(text) {
-  const r = await fetch(`${API_URL}/ingredients`, {
-    method: 'POST',
-    headers: API_HEADERS,
-    body: JSON.stringify({ text }),
-  });
-  const data = await r.json();
+// Every call to our server. Render answers with a web page, not JSON, while it's deploying or down.
+export async function postApi(path, body) {
+  const r = await fetch(`${API_URL}${path}`, { method: 'POST', headers: API_HEADERS, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => null);
+  if (!data) throw new Error('The server is waking up. Try again in a minute.');
   if (!r.ok) throw new Error(data.error || `Server error ${r.status}`);
+  return data;
+}
+
+export async function fetchIngredients(text) {
+  const data = await postApi('/ingredients', { text });
   return (data.ingredients || []).filter((i) => i && i.name).map(cleanIngredient);
 }
 

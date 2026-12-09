@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View 
 import * as Haptics from 'expo-haptics';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, CARD, F, ICON, R } from './theme';
-import { API_HEADERS, API_URL } from './meal';
+import { postApi } from './meal';
 
 const SPOTS = ['Chipotle', 'Chick-fil-A', 'Subway', 'In-N-Out', 'Panda Express', 'Taco Bell', 'McDonald’s', 'Starbucks', 'Sushi', 'Pizza place'];
 const RULES = [
@@ -27,13 +27,7 @@ export default function EatOut({ kcalLeft, proteinLeft, onLog }) {
     setPlace(q);
     setLoading(true);
     try {
-      const r = await fetch(`${API_URL}/eat-out`, {
-        method: 'POST',
-        headers: API_HEADERS,
-        body: JSON.stringify({ place: q, kcal_left: Math.round(kcalLeft), protein_left: Math.max(0, Math.round(proteinLeft)) }),
-      });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.error || `Server error ${r.status}`);
+      const data = await postApi('/eat-out', { place: q, kcal_left: Math.round(kcalLeft), protein_left: Math.max(0, Math.round(proteinLeft)) });
       setResult({ place: q, ...data });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch (e) {
