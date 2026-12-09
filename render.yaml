@@ -1,0 +1,15 @@
+# Render Blueprint: free web service for the SnapCal AI server.
+services:
+  - type: web
+    name: snapcal-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: echo "stdlib only, nothing to install"
+    startCommand: python3 server.py
+    healthCheckPath: /
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false # paste your key in the Render dashboard
+      - key: APP_TOKEN
+        sync: false # paste the token from app/.env (EXPO_PUBLIC_APP_TOKEN)
