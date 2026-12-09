@@ -1,0 +1,10 @@
+node_modules/
+.expo/
+dist/
+.DS_Store
+__pycache__/
+# secrets: Gemini key, app token, Spotify tokens
+.env
+.env.*
+backend/spotify_tokens.json
+app/dist/
