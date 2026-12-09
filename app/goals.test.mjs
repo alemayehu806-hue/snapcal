@@ -41,6 +41,7 @@ assert.equal(SPOTIFY.search('Eye of the Tiger').web, 'https://open.spotify.com/s
 console.log('ok lockin');
 
 import { GOALS, SCHEDULE, SNACKS, WINDOW, fmtTime, windowStatus } from './goals.js';
+assert.equal(GOALS.carbs_g, 130); // (1700 - 4×160 - 9×60) / 4
 assert.equal(SCHEDULE.reduce((n, x) => n + x.kcal, 0), GOALS.calories);
 assert.equal(SCHEDULE.reduce((n, x) => n + x.protein, 0), GOALS.protein_g);
 assert.ok(SCHEDULE.every((x) => x.time >= WINDOW.open && x.time <= WINDOW.close));
@@ -82,7 +83,7 @@ import { goalsFor, scheduleFor, stalled } from './goals.js';
   assert.equal(stalled(flat.slice(-10), now), false); // under 2 weeks of history
   assert.equal(stalled(flat.slice(0, 12), now), false); // last weigh-in 4 days ago: stale
   assert.equal(stalled([at(15, 176), at(14, 176), at(1, 176)], now), false); // too few recent weigh-ins
-  assert.deepEqual(goalsFor(1550), { calories: 1550, protein_g: 160, carbs_g: 92, fat_g: 60 });
+  assert.deepEqual(goalsFor(1550), { calories: 1550, protein_g: 160, carbs_g: 93, fat_g: 60 });
   assert.deepEqual(goalsFor(GOALS.calories), GOALS);
   const sched = scheduleFor(1550);
   assert.equal(sched.reduce((a, x) => a + x.kcal, 0), 1550);

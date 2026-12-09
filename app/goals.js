@@ -6,10 +6,11 @@ export const PROFILE = {
 };
 
 // Set calories under your maintenance (Mifflin-St Jeor BMR × activity); ~500/day under ≈ 1 lb/week. Adjust ±150 if the 7-day average stalls 2 weeks.
-export const GOALS = { calories: 1700, protein_g: 160, carbs_g: 130, fat_g: 60 };
+// Protein and fat stay put; carbs fill the rest (4 cal per g of protein or carbs, 9 per g of fat).
+const FIXED = { protein_g: 160, fat_g: 60 };
+export const goalsFor = (calories) => ({ calories, ...FIXED, carbs_g: Math.round((calories - 4 * FIXED.protein_g - 9 * FIXED.fat_g) / 4) });
+export const GOALS = goalsFor(1700);
 export const PLATEAU_KCAL = 1550;
-// Fewer calories come out of carbs; protein and fat stay put.
-export const goalsFor = (calories) => ({ ...GOALS, calories, carbs_g: GOALS.carbs_g - Math.round((GOALS.calories - calories) / 4) });
 
 // Every 5 lb below the start weight, ending at the goal.
 const top = Math.floor((PROFILE.startLb - 1) / 5) * 5;
