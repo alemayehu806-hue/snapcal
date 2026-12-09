@@ -1,7 +1,7 @@
 // Last 30 days of weigh-ins (dots) with the 7-day average (line) and a dashed goal line.
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Polygon, Polyline, Stop, Text as SvgText } from 'react-native-svg';
 import { C, CARD, F } from './theme';
 import { PROFILE, weeklyChange, weightTrend } from './goals';
 
@@ -47,6 +47,16 @@ export default function WeightChart({ weights }) {
         <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: H }} accessible accessibilityLabel={`Weight chart. ${summary}`}>
           {w > 0 && (
             <Svg width={w} height={H}>
+              <Defs>
+                <LinearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={C.accent} stopOpacity={0.55} />
+                  <Stop offset="1" stopColor={C.accent} stopOpacity={0} />
+                </LinearGradient>
+              </Defs>
+              <Polygon
+                points={`${x(pts[0].day)},${H - PAD.b} ${pts.map((p) => `${x(p.day)},${y(p.avg)}`).join(' ')} ${x(last.day)},${H - PAD.b}`}
+                fill="url(#area)"
+              />
               <Line x1={PAD.l} x2={w - PAD.r} y1={y(PROFILE.goalLb)} y2={y(PROFILE.goalLb)} stroke={C.accent} strokeWidth={1.5} strokeDasharray="6 6" opacity={0.7} />
               <SvgText x={w - PAD.r + 6} y={y(PROFILE.goalLb) + 4} fill={C.accent} fontSize={12} fontWeight="bold">{PROFILE.goalLb}</SvgText>
               <SvgText x={w - PAD.r + 6} y={y(last.avg) + 4} fill={C.text} fontSize={12} fontWeight="bold">{last.avg}</SvgText>
